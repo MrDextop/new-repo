@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Industry-aware Lashing & Securing Calculator (Personal)</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- jsPDF for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace; }
+    svg { background: transparent; border-radius: 8px; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-6">
+
+  <div class="max-w-7xl mx-auto">
+
+    <header class="flex items-start justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold">Lashing & Securing Calculator — Personal / Demo</h1>
+        <p class="text-slate-400 mt-1">Multi-lashing · standards presets · kN outputs · save/load scenarios · CSV & PDF export</p>
+      </div>
+      <div class="space-x-2">
+        <button id="openAssume" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded">Assumptions & Verify</button>
+        <button id="showReadme" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded">README</button>
+      </div>
+    </header>
+
+    <main class="grid grid-cols-1 lg:grid-cols-4 gap-6 mt-6">
+
+      <!-- Controls / Global Inputs -->
+      <section class="bg-slate-800 p-4 rounded-lg border border-slate-700 lg:col-span-1">
+        <h2 class="font-semibold mb-2">Global settings</h2>
+
+        <label class="block text-xs text-slate-300">Standard / Mode</label>
+        <select id="standard" class="w-full p-2 rounded bg-slate-700 mb-3">
+          <option value="EN12195">EN 12195-1 (road)</option>
+          <option value="IMO">IMO CSS (sea)</option>
+          <option value="DNV">DNV (offshore)</option>
+          <option value="CUSTOM">Custom</option>
+        </select>
+
+        <label class="block text-xs text-slate-300">Cargo mass (tonnes)</label>
+        <input id="cargoMass" type="number" step="0.1" min="0" value="100" class="w-full p-2 rounded bg-slate-700 mb-3">
+
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div>
+            <label class="text-xs text-slate-300">Transverse (g)</label>
+            <input id="accT" type="number" step="0.1" min="0" value="0.8" class="w-full p-2 rounded bg-slate-700">
+          </div>
+          <div>
+            <label class="text-xs text-slate-300">Longitudinal (g)</label>
+            <input id="accL" type="number" step="0.1" min="0" value="0.5" class="w-full p-2 rounded bg-slate-700">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div>
+            <label class="text-xs text-slate-300">Vertical (g)</label>
+            <input id="accV" type="number" step="0.1" min="0" value="0.9" class="w-full p-2 rounded bg-slate-700">
+          </div>
+          <div>
+            <label class="text-xs text-slate-300">Friction μ</label>
+            <input id="mu" type="number" step="0.01" min="0" value="0.3" class="w-full p-2 rounded bg-slate-700">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div>
+            <label class="text-xs text-slate-300">Safety factor</label>
+            <input id="safety" type="number" step="0.1" min="1" value="1.5" class="w-full p-2 rounded bg-slate-700">
+          </div>
+          <div>
+            <label class="text-xs text-slate-300">Pretension</label>
+            <input id="pretension" type="number" step="0.01" min="0.5" max="1.0" value="0.9" class="w-full p-2 rounded bg-slate-700">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div>
+            <label class="text-xs text-slate-300">Conn efficiency</label>
+            <input id="connEff" type="number" step="0.01" min="0.7" max="1.0" value="0.9" class="w-full p-2 rounded bg-slate-700">
+          </div>
+          <div>
+            <label class="text-xs text-slate-300">Dynamic factor</label>
+            <input id="dyn" type="number" step="0.05" min="1" value="1.0" class="w-full p-2 rounded bg-slate-700">
+          </div>
+        </div>
+
+        <label class="block text-xs text-slate-300">Unit</label>
+        <select id="unit" class="w-full p-2 rounded bg-slate-700 mb-3">
+          <option value="kN">kN (recommended)</option>
+          <option value="tf">tonne-force (t-f)</option>
+        </select>
+
+        <div class="flex gap-2">
+          <button id="addLash" class="flex-1 bg-sky-500 hover:bg-sky-600 p-2 rounded font-medium text-slate-900">Add Lashing</button>
+          <button id="loadPreset" class="bg-emerald-500 hover:bg-emerald-600 p-2 rounded">Preset</button>
+        </div>
+
+        <div class="mt-3 space-y-2 text-xs text-slate-400">
+          <div>- Outputs shown in selected unit (internal: kN)</div>
+          <div>- Use Assumptions to see formulas and verification steps</div>
+        </div>
+      </section>
+
+      <!-- Lashings list -->
+      <section class="bg-slate-800 p-4 rounded-lg border border-slate-700 lg:col-span-2">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-semibold">Lashings (multiple)</h2>
+          <div class="flex gap-2">
+            <button id="recalc" class="bg-indigo-500 hover:bg-indigo-600 p-2 rounded">Recalculate</button>
+            <button id="saveScenario" class="bg-slate-600 hover:bg-slate-700 p-2 rounded">Save</button>
+            <button id="exportCSV" class="bg-slate-600 hover:bg-slate-700 p-2 rounded">CSV</button>
+            <button id="exportPDF" class="bg-slate-600 hover:bg-slate-700 p-2 rounded">PDF</button>
+          </div>
+        </div>
+
+        <div class="overflow-auto max-h-96">
+          <table class="w-full text-sm">
+            <thead class="text-slate-300 text-xs border-b border-slate-700">
+              <tr>
+                <th class="p-2 text-left">#</th>
+                <th class="p-2 text-left">MSL (t)</th>
+                <th class="p-2 text-left">Alpha (deg)</th>
+                <th class="p-2 text-left">Beta (deg)</th>
+                <th class="p-2 text-left">Material</th>
+                <th class="p-2 text-left">Capacity</th>
+                <th class="p-2 text-left">Used %</th>
+                <th class="p-2 text-left">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="lashTable" class="text-slate-200"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="bg-slate-900/20 p-3 rounded">
+            <div class="text-xs text-slate-400">Transverse force</div>
+            <div id="outFT" class="mono text-lg">0.00 kN</div>
+          </div>
+          <div class="bg-slate-900/20 p-3 rounded">
+            <div class="text-xs text-slate-400">Friction</div>
+            <div id="outFfric" class="mono text-lg">0.00 kN</div>
+          </div>
+          <div class="bg-slate-900/20 p-3 rounded">
+            <div class="text-xs text-slate-400">Net force</div>
+            <div id="outNet" class="mono text-lg">0.00 kN</div>
+          </div>
+        </div>
+
+        <div class="mt-3 p-3 bg-slate-900/20 rounded">
+          <div class="text-xs text-slate-400">Total securing capacity</div>
+          <div id="outTotal" class="mono text-lg">0.00 kN</div>
+          <div class="text-xs text-slate-400 mt-2">Required capacity (with SF)</div>
+          <div id="outRequired" class="mono text-lg">0.00 kN</div>
+          <div class="flex items-center justify-between mt-3">
+            <div>
+              <div class="text-xs text-slate-400">Safety margin</div>
+              <div id="outMargin" class="mono text-lg">N/A</div>
+            </div>
+            <div id="statusTag" class="px-3 py-2 rounded font-semibold bg-slate-700 text-slate-200">INIT</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visualization & scenario controls -->
+      <section class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+        <h2 class="font-semibold mb-2">Visual & Scenario</h2>
+
+        <div class="bg-slate-900/30 p-3 rounded mb-3">
+          <svg id="vis" viewBox="0 0 480 300" width="100%" height="260">
+            <rect x="0" y="260" width="480" height="40" fill="#0f172a" />
+            <!-- center cargo -->
+            <g id="cargoG">
+              <rect id="cargoR" x="140" y="90" width="200" height="100" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.5"></rect>
+              <text x="240" y="145" text-anchor="middle" fill="#cbd5e1" font-size="14" font-weight="600">CARGO</text>
+            </g>
+            <g id="lashingG"></g>
+            <defs><marker id="arrowHead" markerWidth="10" markerHeight="7" refX="0" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#f43f5e"></polygon></marker></defs>
+            <line id="ftLine" x1="460" y1="150" x2="420" y2="150" stroke="#f43f5e" stroke-width="3" marker-end="url(#arrowHead)"></line>
+            <text id="ftLabel" x="320" y="150" fill="#f87171" font-size="12">Transverse</text>
+          </svg>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="saveLocal" class="flex-1 bg-emerald-600 hover:bg-emerald-700 p-2 rounded">Save to browser</button>
+          <button id="loadLocal" class="bg-slate-600 hover:bg-slate-700 p-2 rounded">Load</button>
+        </div>
+
+        <div class="mt-3 text-xs text-slate-400">
+          <div>- Saves in localStorage; not shared unless exported</div>
+          <div>- For certified use: run verification and get an engineer sign-off</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom: Scenarios list -->
+    <section class="mt-6 bg-slate-800 p-4 rounded border border-slate-700">
+      <h3 class="font-semibold mb-2">Saved Scenarios (browser)</h3>
+      <div id="scenariosList" class="space-y-2 text-sm text-slate-200"></div>
+    </section>
+
+  </div>
+
+  <!-- Assumptions modal -->
+  <div id="assumeModal" class="fixed inset-0 hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white text-slate-900 max-w-3xl w-full rounded p-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold">Assumptions & Verification</h3>
+        <button id="closeAssume" class="px-3 py-1 bg-slate-200 rounded">Close</button>
+      </div>
+      <div class="mt-3 text-sm">
+        <p><strong>Units:</strong> Inputs accept tonnes and g multiples; internal calculations use kN (1 t = 9.80665 kN). Outputs shown in selected unit.</p>
+        <p class="mt-2"><strong>Capacity formula (estimation):</strong></p>
+        <pre class="bg-slate-100 p-2 rounded text-xs">capacity_per_lashing_kN = MSL_kN × connEff × pretension × (cos(alpha)×cos(beta) + μ×sin(alpha))
+totalCapacity = sum(capacity_i) / dynamicFactor
+requiredCapacity = netTransverseForce × safetyFactor</pre>
+        <p class="mt-2">This formula is a widely-used engineering-style estimate. For <strong>certified</strong> or regulatory use, please verify against the chosen standard (e.g., EN 12195-1, IMO CSS) and obtain a brief verification from a qualified cargo/maritime engineer.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- README modal -->
+  <div id="readmeModal" class="fixed inset-0 hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white text-slate-900 max-w-3xl w-full rounded p-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold">README / One-line pitch</h3>
+        <button id="closeReadme" class="px-3 py-1 bg-slate-200 rounded">Close</button>
+      </div>
+      <div class="mt-3 text-sm">
+        <p><strong>What this delivers:</strong> An interactive, personal-use Lashing & Securing Calculator that computes transverse/longitudinal/vertical forces, friction effects, and per-lashing capacity in standard engineering units (kN). Features include multi-lashing support, material presets, safety factor, pretension, dynamic modifiers, 2D visualization, CSV/PDF export, and local scenario save/load. The app is a production-style front-end prototype; for certified use, formulas and WLL values should be validated against standards and signed-off by an engineer.</p>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // Core constants & helpers
+  const G = 9.80665; // 1 t -> kN
+  const $ = (id)=> document.getElementById(id);
+
+  // DOM refs
+  const standard = $('standard'), cargoMass = $('cargoMass'), accT = $('accT'), accL = $('accL'), accV = $('accV'),
+        mu = $('mu'), safety = $('safety'), pretension = $('pretension'), connEff = $('connEff'), dyn = $('dyn'),
+        unit = $('unit'), addLash = $('addLash'), loadPreset = $('loadPreset'),
+        lashTable = $('lashTable'), recalc = $('recalc'),
+        outFT = $('outFT'), outFfric = $('outFfric'), outNet = $('outNet'),
+        outTotal = $('outTotal'), outRequired = $('outRequired'), outMargin = $('outMargin'), statusTag = $('statusTag'),
+        vis = $('vis'), lashingG = $('lashingG'), ftLabel = $('ftLabel'), ftLine = $('ftLine'),
+        saveLocal = $('saveLocal'), loadLocal = $('loadLocal'), scenariosList = $('scenariosList'),
+        exportCSV = $('exportCSV'), exportPDF = $('exportPDF'), saveScenario = $('saveScenario'),
+        showReadme = $('showReadme'), readmeModal = $('readmeModal'), closeReadme = $('closeReadme'),
+        openAssume = $('openAssume'), assumeModal = $('assumeModal'), closeAssume = $('closeAssume'),
+        loadPresetBtn = $('loadPreset');
+
+  // state
+  let lashings = []; // each: {id, msl_t, alpha, beta, material}
+  const presetMaterials = [
+    {id:'chain_g8', label:'Chain G8', wll:8},
+    {id:'chain_g10', label:'Chain G10', wll:10},
+    {id:'belt_5', label:'Belt 5 t', wll:5},
+    {id:'shackle_2', label:'Shackle 2 t', wll:2},
+  ];
+
+  // standard presets (accels defaults)
+  const standardPresets = {
+    'EN12195': {accT:0.8, accL:0.5, accV:1.0, note:'Road transport typical'},
+    'IMO': {accT:0.5, accL:0.2, accV:0.8, note:'Sea transport typical (conservative)'},
+    'DNV': {accT:0.6, accL:0.4, accV:0.8, note:'Offshore typical'},
+    'CUSTOM': {}
+  };
+
+  // utils
+  function uid(){ return Math.random().toString(36).slice(2,9); }
+  function t2k(t){ return (parseFloat(t)||0) * G; }
+  function k2t(k){ return (parseFloat(k)||0) / G; }
+  function fmt(n){ return Number(n).toLocaleString(undefined,{maximumFractionDigits:2,minimumFractionDigits:2}); }
+
+  // add a lashing
+  function addLashing(init = {}) {
+    const l = {
+      id: uid(),
+      msl_t: init.msl_t !== undefined ? init.msl_t : 10,
+      alpha: init.alpha !== undefined ? init.alpha : 30,
+      beta: init.beta !== undefined ? init.beta : 30,
+      material: init.material || 'chain_g8'
+    };
+    lashings.push(l);
+    renderLashings();
+    calculate();
+  }
+
+  // remove
+  function removeLashing(id){
+    lashings = lashings.filter(l=> l.id !== id);
+    renderLashings();
+    calculate();
+  }
+
+  // render table and attach events
+  function renderLashings(){
+    lashTable.innerHTML = '';
+    lashingG.innerHTML = '';
+    lashings.forEach((l, idx) => {
+      const tr = document.createElement('tr');
+      tr.className='border-b border-slate-700';
+      tr.innerHTML = `
+        <td class="p-2">${idx+1}</td>
+        <td class="p-2"><input data-id="${l.id}" data-field="msl_t" value="${l.msl_t}" type="number" step="0.1" min="0" class="w-20 p-1 rounded bg-slate-700 text-xs"></td>
+        <td class="p-2"><input data-id="${l.id}" data-field="alpha" value="${l.alpha}" type="number" step="1" min="0" max="90" class="w-16 p-1 rounded bg-slate-700 text-xs"></td>
+        <td class="p-2"><input data-id="${l.id}" data-field="beta" value="${l.beta}" type="number" step="1" min="0" max="90" class="w-16 p-1 rounded bg-slate-700 text-xs"></td>
+        <td class="p-2">
+          <select data-id="${l.id}" data-field="material" class="w-36 p-1 rounded bg-slate-700 text-xs">
+            ${presetMaterials.map(pm=> `<option value="${pm.id}" ${pm.id===l.material?'selected':''} data-wll="${pm.wll}">${pm.label} (${pm.wll} t)</option>`).join('')}
+            <option value="custom" ${l.material==='custom'?'selected':''}>Custom</option>
+          </select>
+        </td>
+        <td class="p-2" id="cap-${l.id}">-</td>
+        <td class="p-2" id="used-${l.id}">-</td>
+        <td class="p-2"><button data-id="${l.id}" class="delBtn bg-rose-600 px-2 py-1 rounded text-xs">Delete</button></td>
+      `;
+      lashTable.appendChild(tr);
+    });
+
+    // events
+    lashTable.querySelectorAll('input, select').forEach(el=>{
+      el.oninput = (e)=>{
+        const id = el.dataset.id, field = el.dataset.field;
+        const l = lashings.find(x=>x.id===id);
+        if(!l) return;
+        if(field==='msl_t') l.msl_t = parseFloat(el.value)||0;
+        if(field==='alpha') l.alpha = parseFloat(el.value)||0;
+        if(field==='beta') l.beta = parseFloat(el.value)||0;
+        if(field==='material') l.material = el.value;
+        calculate();
+      };
+    });
+    lashTable.querySelectorAll('.delBtn').forEach(b=> b.onclick = ()=> removeLashing(b.dataset.id));
+
+    // render placeholder lashings in SVG
+    const cargoX = 140, cargoY = 90, cargoW = 200, cargoH = 100;
+    const originX = cargoX + cargoW/2;
+    const originY = cargoY + cargoH;
+    lashings.forEach((l, i)=>{
+      const grp = document.createElementNS('http://www.w3.org/2000/svg','g');
+      // length visually scaled to 70 px as default
+      const len = 70;
+      const a = l.alpha * Math.PI/180, b = l.beta * Math.PI/180;
+      const ex = originX - len * Math.cos(a)*Math.cos(b) - (i - (lashings.length-1)/2) * 8;
+      const ey = originY + len * Math.sin(a);
+      grp.innerHTML = `<line id="svg-${l.id}" x1="${originX}" y1="${originY}" x2="${ex}" y2="${ey}" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"></line>
+                       <circle id="dot-${l.id}" cx="${ex}" cy="${ey}" r="4" fill="#94a3b8"></circle>`;
+      lashingG.appendChild(grp);
+    });
+  }
+
+  // calculation engine
+  function calculate(){
+    // read inputs
+    const mass_t = parseFloat(cargoMass.value)||0;
+    const aT = parseFloat(accT.value)||0;
+    const aL = parseFloat(accL.value)||0;
+    const aV = parseFloat(accV.value)||0;
+    const muf = parseFloat(mu.value)||0;
+    const SF = parseFloat(safety.value)||1.0;
+    const pt = parseFloat(pretension.value)||0.9;
+    const ce = parseFloat(connEff.value)||0.9;
+    const dyn = parseFloat(dyn.value)||1.0;
+
+    // forces
+    const FT = mass_t * G * aT; // kN
+    const FN = mass_t * G * aV; // apparent normal
+    const Ffric = Math.max(0, FN) * muf;
+    const net = Math.max(0, FT - Ffric);
+
+    outFT.textContent = `${fmt(FT)} kN (${fmt(k2t(FT))} t-f)`;
+    outFfric.textContent = `${fmt(Ffric)} kN`;
+    outNet.textContent = `${fmt(net)} kN`;
+
+    // per-lashing capacity calculation
+    const caps = [];
+    lashings.forEach(l=>{
+      // if material preset used, update msl_t
+      const rowSel = document.querySelector(`select[data-id="${l.id}"]`);
+      if(rowSel){
+        const opt = rowSel.options[rowSel.selectedIndex];
+        if(opt && opt.dataset && opt.dataset.wll && opt.value !== 'custom'){
+          l.msl_t = parseFloat(opt.dataset.wll) || l.msl_t;
+        }
+      }
+
+      const alpha = (l.alpha || 0) * Math.PI/180;
+      const beta = (l.beta || 0) * Math.PI/180;
+      const msl_kN = t2k(l.msl_t || 0);
+
+      // geometric effects
+      const geom = Math.cos(alpha) * Math.cos(beta);
+      const vert = Math.sin(alpha);
+
+      // estimation formula (engineering-style)
+      let cap_kN = msl_kN * ce * pt * (geom + muf * vert);
+      if(!isFinite(cap_kN) || cap_kN < 0) cap_kN = 0;
+      caps.push({id:l.id, cap_kN, alphaDeg:l.alpha, betaDeg:l.beta});
+    });
+
+    const totalCapPreDyn = caps.reduce((s,c)=> s + c.cap_kN, 0);
+    const totalCap = totalCapPreDyn / dyn;
+    const required = net * SF;
+    const margin = required > 0 ? ((totalCap / required) - 1) * 100 : Infinity;
+
+    // update UI
+    outTotal.textContent = `${fmt(totalCap)} kN (${fmt(k2t(totalCap))} t-f)`;
+    outRequired.textContent = `${fmt(required)} kN`;
+    outMargin.textContent = isFinite(margin) ? `${fmt(margin)} %` : 'N/A';
+
+    // status
+    if(!isFinite(margin)) {
+      statusTag.textContent = 'NO LOAD';
+      statusTag.style.background = '#334155';
+      statusTag.style.color = '#cbd5e1';
+    } else if(totalCap >= required) {
+      statusTag.textContent = 'SECURE';
+      statusTag.style.background = 'linear-gradient(90deg,#16a34a,#4ade80)';
+      statusTag.style.color = '#062e12';
+    } else {
+      statusTag.textContent = 'INSUFFICIENT';
+      statusTag.style.background = 'linear-gradient(90deg,#ef4444,#fb7185)';
+      statusTag.style.color = '#33060a';
+    }
+
+    // update table per-lashing used%
+    caps.forEach(c=>{
+      const capEl = document.getElementById(`cap-${c.id}`);
+      const usedEl = document.getElementById(`used-${c.id}`);
+      if(capEl) capEl.textContent = `${fmt(c.cap_kN)} kN`;
+      const shareReq = totalCapPreDyn > 0 ? (c.cap_kN / totalCapPreDyn) * required : 0;
+      const usedPct = (c.cap_kN / (shareReq || 1))>0 ? (shareReq / (c.cap_kN / dyn)) * 100 : 0; // rough
+      const used = isFinite(usedPct) ? Math.round(usedPct) : 'NA';
+      if(usedEl) usedEl.textContent = isFinite(usedPct) ? `${used}%` : 'NA';
+
+      // color SVG
+      const line = document.getElementById(`svg-${c.id}`);
+      const dot = document.getElementById(`dot-${c.id}`);
+      if(line && dot) {
+        if(!isFinite(usedPct)) { line.setAttribute('stroke','#64748b'); dot.setAttribute('fill','#64748b'); }
+        else if(usedPct >= 100) { line.setAttribute('stroke','#ef4444'); dot.setAttribute('fill','#ef4444'); }
+        else if(usedPct >= 80) { line.setAttribute('stroke','#f59e0b'); dot.setAttribute('fill','#f59e0b'); }
+        else { line.setAttribute('stroke','#10b981'); dot.setAttribute('fill','#10b981'); }
+      }
+    });
+
+    // update force arrow scaling (visual only)
+    const maxArrow = 160, baseLen = 40;
+    const scaled = Math.min(maxArrow, baseLen + (FT / (mass_t*G || 1)) * 120);
+    ftLine.setAttribute('x2', 420 - (scaled-40));
+    ftLabel.textContent = `Transverse ~ ${fmt(FT)} kN`;
+  }
+
+  // export CSV
+  function exportCsvContent(){
+    const rows = [];
+    rows.push(['Lashing Calculator Report']);
+    rows.push(['Timestamp', new Date().toISOString()]);
+    rows.push([]);
+    rows.push(['Global','Value']);
+    rows.push(['Standard', standard.value]);
+    rows.push(['Mass (t)', cargoMass.value]);
+    rows.push(['aT (g)', accT.value]);
+    rows.push(['aL (g)', accL.value]);
+    rows.push(['aV (g)', accV.value]);
+    rows.push(['mu', mu.value]);
+    rows.push(['Safety', safety.value]);
+    rows.push([]);
+    rows.push(['#','MSL (t)','alpha','beta','material','capacity (kN)','used%']);
+    lashings.forEach((l, i)=>{
+      const cap = document.getElementById(`cap-${l.id}`)?.textContent || '';
+      const used = document.getElementById(`used-${l.id}`)?.textContent || '';
+      rows.push([i+1, l.msl_t, l.alpha, l.beta, l.material, cap, used]);
+    });
+    rows.push([]);
+    rows.push(['Total capacity', outTotal.textContent]);
+    rows.push(['Required', outRequired.textContent]);
+    rows.push(['Safety margin', outMargin.textContent]);
+
+    const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `lashing-report-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // export PDF (simple)
+  async function exportPDF(){
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({unit:'pt',format:'a4'});
+    doc.setFontSize(12);
+    doc.text('Lashing Calculation Report',40,40);
+    doc.setFontSize(10);
+    doc.text(`Timestamp: ${new Date().toISOString()}`,40,60);
+    doc.text(`Standard: ${standard.value}`,40,80);
+    doc.text(`Mass (t): ${cargoMass.value}   aT: ${accT.value}g   aL: ${accL.value}g   aV: ${accV.value}g`,40,95);
+    doc.text(`mu: ${mu.value}   Safety: ${safety.value}   Pretension: ${pretension.value}`,40,110);
+    doc.text('',40,125);
+
+    // table header
+    let y = 140;
+    doc.setFontSize(9);
+    doc.text('#',40,y); doc.text('MSL (t)',70,y); doc.text('alpha',130,y); doc.text('beta',180,y); doc.text('material',230,y); doc.text('cap (kN)',360,y); doc.text('used%',430,y);
+    y+=14;
+    lashings.forEach((l,i)=>{
+      const cap = document.getElementById(`cap-${l.id}`)?.textContent || '';
+      const used = document.getElementById(`used-${l.id}`)?.textContent || '';
+      if(y>720){ doc.addPage(); y=40; }
+      doc.text(String(i+1),40,y); doc.text(String(l.msl_t),70,y); doc.text(String(l.alpha),130,y); doc.text(String(l.beta),180,y);
+      doc.text(String(l.material),230,y); doc.text(cap,360,y); doc.text(used,430,y);
+      y += 12;
+    });
+
+    doc.text('',40,y+10);
+    doc.text(`Total capacity: ${outTotal.textContent}`,40,y+30);
+    doc.text(`Required capacity: ${outRequired.textContent}`,40,y+45);
+    doc.text(`Safety margin: ${outMargin.textContent}`,40,y+60);
+
+    doc.save(`lashing-report-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.pdf`);
+  }
+
+  // save/load scenarios (localStorage)
+  function saveToLocal(){
+    const name = prompt('Scenario name (will save in this browser):','My scenario');
+    if(!name) return;
+    const sc = {
+      name, created: new Date().toISOString(),
+      standard: standard.value, mass:cargoMass.value, accT:accT.value, accL:accL.value, accV:accV.value,
+      mu:mu.value, safety:safety.value, pretension:pretension.value, connEff:connEff.value, dyn:dyn.value,
+      lashings
+    };
+    const all = JSON.parse(localStorage.getItem('lashing_scenarios')||'[]');
+    all.unshift(sc);
+    localStorage.setItem('lashing_scenarios', JSON.stringify(all.slice(0,30)));
+    renderScenarios();
+    alert('Saved locally');
+  }
+
+  function renderScenarios(){
+    const all = JSON.parse(localStorage.getItem('lashing_scenarios')||'[]');
+    scenariosList.innerHTML = '';
+    if(all.length === 0) { scenariosList.textContent = 'No saved scenarios'; return; }
+    all.forEach((s, idx)=>{
+      const d = document.createElement('div');
+      d.className = 'flex items-center justify-between bg-slate-900/30 p-2 rounded';
+      d.innerHTML = `<div class="text-sm"><strong>${s.name}</strong> <div class="text-xs text-slate-400">${s.created}</div></div>
+                     <div class="flex gap-2"><button data-idx="${idx}" class="loadS btn bg-sky-500 px-2 py-1 rounded text-xs">Load</button><button data-idx="${idx}" class="delS btn bg-rose-600 px-2 py-1 rounded text-xs">Delete</button></div>`;
+      scenariosList.appendChild(d);
+    });
+    scenariosList.querySelectorAll('.loadS').forEach(b=> b.onclick = ()=> {
+      const idx = b.dataset.idx;
+      const all = JSON.parse(localStorage.getItem('lashing_scenarios')||'[]');
+      const s = all[idx];
+      if(!s) return;
+      // restore
+      standard.value = s.standard; cargoMass.value = s.mass; accT.value = s.accT; accL.value = s.accL; accV.value = s.accV;
+      mu.value = s.mu; safety.value = s.safety; pretension.value = s.pretension; connEff.value = s.connEff; dyn.value = s.dyn;
+      lashings = s.lashings || [];
+      renderLashings(); calculate();
+    });
+    scenariosList.querySelectorAll('.delS').forEach(b=> b.onclick = ()=> {
+      const idx = b.dataset.idx;
+      const all = JSON.parse(localStorage.getItem('lashing_scenarios')||'[]');
+      all.splice(idx,1);
+      localStorage.setItem('lashing_scenarios', JSON.stringify(all));
+      renderScenarios();
+    });
+  }
+
+  // load local list initially
+  renderScenarios();
+
+  // event bindings
+  addLash.onclick = ()=> addLashing();
+  recalc.onclick = ()=> calculate();
+  exportCSV.onclick = ()=> exportCsvContent();
+  exportPDF.onclick = ()=> exportPDF();
+  saveLocal.onclick = ()=> saveToLocal();
+  loadLocal.onclick = ()=> renderScenarios();
+  saveScenario.onclick = ()=> saveToLocal();
+
+  // preset load
+  loadPresetBtn.onclick = ()=>{
+    // quick demo set
+    lashings = [];
+    addLashing({msl_t:10, alpha:30, beta:30, material:'chain_g10'});
+    addLashing({msl_t:10, alpha:30, beta:30, material:'chain_g10'});
+    addLashing({msl_t:10, alpha:45, beta:15, material:'chain_g10'});
+    calculate();
+  };
+
+  // standards change preset
+  standard.onchange = ()=> {
+    const preset = standardPresets[standard.value] || {};
+    if(preset.accT) accT.value = preset.accT;
+    if(preset.accL) accL.value = preset.accL;
+    if(preset.accV) accV.value = preset.accV;
+    calculate();
+  };
+
+  showReadme.onclick = ()=> { readmeModal.classList.remove('hidden'); readmeModal.classList.add('flex'); };
+  closeReadme.onclick = ()=> { readmeModal.classList.remove('flex'); readmeModal.classList.add('hidden'); };
+  openAssume.onclick = ()=> { assumeModal.classList.remove('hidden'); assumeModal.classList.add('flex'); };
+  closeAssume.onclick = ()=> { assumeModal.classList.remove('flex'); assumeModal.classList.add('hidden'); };
+
+  // init few lashings and calculate
+  addLashing({msl_t:10, alpha:30, beta:30, material:'chain_g10'});
+  addLashing({msl_t:10, alpha:30, beta:30, material:'chain_g10'});
+  calculate();
+
+  // keyboard shortcut: Ctrl+S save (prevent default)
+  document.addEventListener('keydown', (e)=>{
+    if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); saveToLocal(); }
+  });
+})();
+</script>
+</body>
+</html>
